@@ -22,7 +22,38 @@ function iso(d){let y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),n
 function render(){document.querySelector('#month').textContent=cursor.toLocaleDateString('vi-VN',{month:'long',year:'numeric'});let first=new Date(cursor.getFullYear(),cursor.getMonth(),1),start=(first.getDay()+6)%7,days=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate(),html='';for(let i=0;i<start;i++)html+='<div class="day muted"></div>';for(let n=1;n<=days;n++){let d=new Date(cursor.getFullYear(),cursor.getMonth(),n),k=iso(d),has=data[k]?.length;html+=`<button class="day ${has?'has':''} ${k===selected?'selected':''}" data-day="${k}">${n}</button>`}document.querySelector('#calendar').innerHTML=html;document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{selected=b.dataset.day;render()});let items=[...(data[selected]||[])].sort((x,y)=>(posted[selected+'|'+x.title]?1:0)-(posted[selected+'|'+y.title]?1:0)||x.time.localeCompare(y.time));document.querySelector('#dayTitle').textContent=fmt(new Date(selected+'T12:00:00'));document.querySelector('#dayCount').textContent=`${items.filter(x=>posted[selected+'|'+x.title]).length}/${items.length||6} đã đăng`;document.querySelector('#videos').innerHTML=items.length?items.map(x=>{let key=selected+'|'+x.title,p=!!posted[key];return `<div class="video ${p?'posted':''}"><div class="time">${x.time}</div><div class="vbody"><span class="pill ${x.type}">${x.type==='a'?'Affiliate':'Mẹo vặt'}</span><div class="title">${esc(x.title)}</div><div class="status">${p?'Đã đăng':'Chưa đăng'}</div></div><button class="copy" data-copy="${esc(x.title)}" data-key="${esc(key)}">Sao chép</button></div>`}).join(''):'<div class="empty">Chưa có video trong ngày này.</div>';document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.dataset.copy);posted[b.dataset.key]=true;save();toast('Đã sao chép và tích Đã đăng');render()})}
 function report(){let rows=Object.keys(data).filter(k=>k>=iso(new Date())).sort();document.querySelector('#updated').textContent='Cập nhật: '+new Date().toLocaleString('vi-VN');document.querySelector('#reportRows').innerHTML=rows.map(k=>{let a=(data[k]||[]).filter(x=>x.type==='a').length,h=(data[k]||[]).filter(x=>x.type==='h').length,miss=Math.max(0,3-a)+Math.max(0,3-h);return `<div class="report-row"><div>${k}</div><div>${a}/3</div><div>${h}/3</div><div>${miss?`🔴 ${miss}`:'✅ Đủ'}</div></div>`}).join('');let next=rows.find(k=>{let a=(data[k]||[]).filter(x=>x.type==='a').length,h=(data[k]||[]).filter(x=>x.type==='h').length;return a<3||h<3});document.querySelector('#priority').innerHTML=next?`<b>Ưu tiên tiếp theo:</b> ${next} · bổ sung ${Math.max(0,3-(data[next]||[]).filter(x=>x.type==='a').length)} Affiliate và ${Math.max(0,3-(data[next]||[]).filter(x=>x.type==='h').length)} Mẹo vặt`:'<b>Đã đủ các ngày hiện có.</b>'}
 function toast(t){let e=document.querySelector('#toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1800)}
-document.querySelector('#prev').onclick=()=>{cursor.setMonth(cursor.getMonth()-1);render()};document.querySelector('#next').onclick=()=>{cursor.setMonth(cursor.getMonth()+1);render()};document.querySelector('#today').onclick=()=>{cursor=new Date();selected=iso(cursor);render()};document.querySelector('#todo').onclick=()=>{report();document.querySelector('#report').classList.add('open')};document.querySelector('#closeReport').onclick=()=>document.querySelector('#report').classList.remove('open');let deferredInstall=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});document.querySelector('#install').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else{toast('Chrome: mở menu ⋮ rồi chọn Cài đặt ứng dụng')} };document.querySelector('#docs').onclick=()=>open(DOC,'_blank');async function syncDocs(silent=false){try{let r=await fetch(DOC.replace('/edit','/export?format=txt'),{cache:'no-store'});if(!r.ok)throw 0;let txt=await r.text(), lines=txt.split(String.fromCharCode(10)), next={}, day=null, time=null;for(let line of lines){let m=line.match(/^Đăng ngày ([0-9]{2})-([0-9]{2})-([0-9]{4})$/);if(m){day=m[3]+'-'+m[2]+'-'+m[1];next[day]=[];continue}let tm=line.match(/^([0-9]{2}:[0-9]{2}) · (Affiliate|Mẹo vặt)$/);if(tm){time=tm[1];continue}if(day&&time&&line.trim()&&!line.startsWith('Đăng ngày')&&!/^[0-9]{2}:[0-9]{2} · /.test(line)){next[day].push({time,type:tm[2]==='Mẹo vặt'?'h':'a',title:line.trim()});time=null}}if(Object.keys(next).length){data=next;save();render();if(!silent)toast('Đã đồng bộ dữ liệu từ Google Docs')}else throw 0}catch(e){if(!silent)toast('Đang dùng dữ liệu dự phòng trên máy')}} document.querySelector('#sync').onclick=()=>syncDocs(false);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');render();syncDocs(true);setInterval(()=>syncDocs(true),60000);
+document.querySelector('#prev').onclick=()=>{cursor.setMonth(cursor.getMonth()-1);render()};document.querySelector('#next').onclick=()=>{cursor.setMonth(cursor.getMonth()+1);render()};document.querySelector('#today').onclick=()=>{cursor=new Date();selected=iso(cursor);render()};document.querySelector('#todo').onclick=()=>{report();document.querySelector('#report').classList.add('open')};document.querySelector('#closeReport').onclick=()=>document.querySelector('#report').classList.remove('open');let deferredInstall=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});document.querySelector('#install').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else{toast('Chrome: mở menu ⋮ rồi chọn Cài đặt ứng dụng')} };document.querySelector('#docs').onclick=()=>open(DOC,'_blank');
+function parseDocs(txt){
+ const next={};let day,slot,count=0;
+ for(const raw of txt.split(/\r?\n/)){
+  const line=raw.trim();if(!line)continue;
+  const date=line.match(/^Đăng ngày (\d\d)-(\d\d)-(\d{4})$/);
+  if(date){if(slot)throw Error('Thiếu caption');day=[date[3],date[2],date[1]].join('-');next[day]=[];continue}
+  const header=line.match(/^(\d\d:\d\d)\s*·\s*(Affiliate|Mẹo vặt)$/);
+  if(header&&day){if(slot)throw Error('Thiếu caption');slot={time:header[1],type:header[2]==='Affiliate'?'a':'h'};continue}
+  if(slot){
+   if(line.includes('\\')||!schedule.some(([time,type])=>time===slot.time&&type===slot.type))throw Error('Sai lịch');
+   next[day].push({...slot,title:line});count++;slot=null;
+  }
+ }
+ if(!count||slot)throw Error('Dữ liệu thiếu');
+ return next;
+}
+async function syncDocs(silent=false){
+ const label=document.querySelector('.sub');
+ try{
+  const r=await fetch(DOC.replace('/edit','/export?format=txt&tab=t.0'),{cache:'no-store'});
+  if(!r.ok)throw Error();
+  data=parseDocs(await r.text());save();render();report();
+  label.textContent='Đã đồng bộ Docs · '+new Date().toLocaleTimeString('vi-VN');
+  if(!silent)toast('Đã đồng bộ Docs');
+ }catch{
+  label.textContent='Chưa đồng bộ Docs · đang dùng bản lưu';
+  if(!silent)toast('Không đọc được lịch từ Docs');
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDocs(true)});
+document.querySelector('#sync').onclick=()=>syncDocs(false);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');render();syncDocs(true);setInterval(()=>syncDocs(true),60000);
 </script></body></html>
 
 
